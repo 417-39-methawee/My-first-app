@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>แอปพลิเคชันเพื่อการเรียนรู้</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap');
+    * { box-sizing: border-box; font-family: 'Sarabun', sans-serif; }
+    body {
+      margin: 0; padding: 20px; background: #f0f4f8; color: #1e293b;
+      display: flex; justify-content: center; align-items: center; min-height: 100vh;
+    }
+    .app {
+      width: 100%; max-width: 520px; background: #fff; border-radius: 16px;
+      padding: 24px; box-shadow: 0 10px 25px rgba(0,0,0,0.08);
+    }
+    h1, h2 { margin-top: 0; text-align: center; color: #0f172a; }
+    .subtitle { text-align: center; color: #64748b; margin-bottom: 20px; }
+    .btn {
+      display: block; width: 100%; padding: 14px; margin: 10px 0; border: none;
+      border-radius: 10px; font-size: 16px; font-weight: 600; cursor: pointer;
+      transition: 0.2s;
+    }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-secondary { background: #e2e8f0; color: #1e293b; }
+    .btn-secondary:hover { background: #cbd5e1; }
+    .btn-option { background: #f8fafc; border: 2px solid #e2e8f0; color: #0f172a; text-align: left; }
+    .btn-option:hover { border-color: #2563eb; background: #eff6ff; }
+    .hidden { display: none; }
+    .card {
+      background: #f8fafc; border-left: 4px solid #2563eb;
+      padding: 14px; border-radius: 8px; margin-bottom: 16px; line-height: 1.6;
+    }
+    .badge {
+      display: inline-block; background: #dbeafe; color: #1d4ed8;
+      padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; margin-bottom: 10px;
+    }
+    .score-box {
+      text-align: center; padding: 20px; background: #eff6ff; border-radius: 12px; margin: 16px 0;
+    }
+    .score-num { font-size: 40px; font-weight: 700; color: #2563eb; }
+  </style>
+</head>
+<body>
+
+<div class="app">
+  <!-- 1. หน้าเลือกบทเรียน -->
+  <div id="screen-home">
+    <h1>แอปพลิเคชันเพื่อการเรียนรู้</h1>
+    <p class="subtitle">เลือกโหมดหรือบทเรียนที่ต้องการศึกษา</p>
+    <div id="subject-list"></div>
+  </div>
+
+  <!-- 2. หน้าถามว่าจะอ่านสรุปก่อนไหม -->
+  <div id="screen-ask" class="hidden">
+    <span class="badge" id="ask-badge"></span>
+    <h2>ต้องการศึกษาเนื้อหา / สรุปก่อนหรือไม่?</h2>
+    <p class="subtitle">สามารถอ่านสรุปสาระสำคัญก่อนเริ่มทำแบบทดสอบได้</p>
+    <button class="btn btn-primary" onclick="showSummary()">ใช่, อ่านเนื้อหาสรุปก่อน</button>
+    <button class="btn btn-secondary" onclick="startQuiz()">ไม่ใช่, เริ่มทำแบบทดสอบเลย</button>
+    <button class="btn btn-secondary" onclick="goHome()">← กลับหน้าหลัก</button>
+  </div>
+
+  <!-- 3. หน้าแสดงเนื้อหาสรุป -->
+  <div id="screen-summary" class="hidden">
+    <span class="badge" id="sum-badge"></span>
+    <h2>เนื้อหาบทเรียนและสรุปสาระสำคัญ</h2>
+    <div class="card" id="sum-content"></div>
+    <button class="btn btn-primary" onclick="startQuiz()">เริ่มทำแบบทดสอบ</button>
+    <button class="btn btn-secondary" onclick="goHome()">← กลับหน้าหลัก</button>
+  </div>
+
+  <!-- 4. หน้าทำแบบทดสอบ -->
+  <div id="screen-quiz" class="hidden">
+    <span class="badge" id="quiz-progress"></span>
+    <h2 id="quiz-question" style="text-align:left; font-size:18px;"></h2>
+    <div id="quiz-options"></div>
+    <div id="quiz-feedback" class="card hidden"></div>
+    <button id="btn-next" class="btn btn-primary hidden" onclick="nextQuestion()">ข้อถัดไป →</button>
+  </div>
+
+  <!-- 5. หน้าสรุปผลคะแนน -->
+  <div id="screen-result" class="hidden">
+    <h2>สรุปผลคะแนนการเรียนรู้</h2>
+    <div class="score-box">
+      <div>คะแนนที่คุณทำได้</div>
+      <div class="score-num" id="final-score">0 / 0</div>
+      <div id="result-msg"></div>
+    </div>
+    <button class="btn btn-primary" onclick="startQuiz()">ทำแบบทดสอบอีกครั้ง</button>
+    <button class="btn btn-secondary" onclick="goHome()">เลือกบทเรียนอื่น</button>
+  </div>
+</div>
+
+<script>
+  // ข้อมูลบทเรียนและคำถาม (สามารถเพิ่มหรือแก้ไขข้อความตรงนี้ได้เลย)
+  const data = {
+    math: {
+      name: "คณิตศาสตร์ ม.4",
+      summary: "<b>เซต (Sets):</b> กลุ่มของสิ่งที่สนใจ เขียนแทนด้วยปีกกา { }<br><b>ตรรกศาสตร์:</b> และ (∧) เป็นจริงเมื่อจริงทั้งคู่, หรือ (∨) เป็นเท็จเมื่อเท็จทั้งคู่",
+      questions: [
+        { q: "ถ้า A = {1, 2, 3} และ B = {2, 3, 4} แล้ว A ∩ B คือข้อใด?", opts: ["{1, 4}", "{2, 3}", "{1, 2, 3, 4}"], ans: 1, exp: "อินเตอร์เซกชัน (∩) คือสมาชิกที่ซ้ำกันทั้งสองเซต" },
+        { q: "ถ้า p เป็นจริง และ q เป็นเท็จ ค่าความจริงของ p ∧ q คือข้อใด?", opts: ["จริง (T)", "เท็จ (F)", "สรุปไม่ได้"], ans: 1, exp: "ตัวเชื่อม 'และ (∧)' จะเป็นจริงเมื่อจริงทั้งคู่เท่านั้น" }
+      ]
+    },
+    sci: {
+      name: "วิทยาศาสตร์ ม.4",
+      summary: "<b>หน่วยพื้นฐานของสิ่งมีชีวิต:</b> เซลล์ (Cell)<br><b>ความเร็วเฉลี่ย:</b> v = s / t (ระยะทาง ÷ เวลา)",
+      questions: [
+        { q: "ออร์แกเนลล์ใดทำหน้าที่สร้างพลังงานให้แก่เซลล์?", opts: ["ไมโทคอนเดรีย", "นิวเคลียส", "ไรโบโซม"], ans: 0, exp: "ไมโทคอนเดรียเปรียบเสมือนโรงไฟฟ้าของเซลล์" },
+        { q: "รถวิ่งได้ระยะทาง 100 เมตร ในเวลา 10 วินาที มีอัตราเร็วเฉลี่ยเท่าใด?", opts: ["5 m/s", "10 m/s", "20 m/s"], ans: 1, exp: "ใช้สูตร v = s / t = 100 / 10 = 10 เมตร/วินาที" }
+      ]
+    },
+    eng: {
+      name: "ภาษาอังกฤษ ม.4",
+      summary: "<b>Present Simple:</b> ใช้กับข้อเท็จจริงหรือกิจวัตร (He/She/It กริยาเติม s/es)<br><b>Past Simple:</b> ใช้กับเหตุการณ์ที่จบแล้วในอดีต (V.2)",
+      questions: [
+        { q: "She ___ to school every day.", opts: ["go", "goes", "went"], ans: 1, exp: "ประธานเป็นเอกพจน์ (She) และมี every day กริยาจึงเติม es" },
+        { q: "We ___ a movie yesterday.", opts: ["watch", "watches", "watched"], ans: 2, exp: "มีคำว่า yesterday แสดงถึงอดีต จึงใช้กริยาช่อง 2 (watched)" }
+      ]
+    }
+  };
+
+  let currentKey = "";
+  let qIndex = 0;
+  let score = 0;
+
+  function showScreen(id) {
+    ["screen-home", "screen-ask", "screen-summary", "screen-quiz", "screen-result"].forEach(s => {
+      document.getElementById(s).classList.add("hidden");
+    });
+    document.getElementById(id).classList.remove("hidden");
+  }
+
+  function init() {
+    const list = document.getElementById("subject-list");
+    list.innerHTML = "";
+    Object.keys(data).forEach(key => {
+      const btn = document.createElement("button");
+      btn.className = "btn btn-primary";
+      btn.textContent = data[key].name;
+      btn.onclick = () => selectSubject(key);
+      list.appendChild(btn);
+    });
+  }
+
+  function selectSubject(key) {
+    currentKey = key;
+    document.getElementById("ask-badge").textContent = data[key].name;
+    document.getElementById("sum-badge").textContent = data[key].name;
+    document.getElementById("sum-content").innerHTML = data[key].summary;
+    showScreen("screen-ask");
+  }
+
+  function showSummary() { showScreen("screen-summary"); }
+  function goHome() { showScreen("screen-home"); }
+
+  function startQuiz() {
+    qIndex = 0; score = 0;
+    showQuestion();
+    showScreen("screen-quiz");
+  }
+
+  function showQuestion() {
+    const qList = data[currentKey].questions;
+    const item = qList[qIndex];
+    document.getElementById("quiz-progress").textContent = `${data[currentKey].name} | ข้อที่ ${qIndex + 1} / ${qList.length}`;
+    document.getElementById("quiz-question").textContent = item.q;
+    document.getElementById("quiz-feedback").classList.add("hidden");
+    document.getElementById("btn-next").classList.add("hidden");
+
+    const optsDiv = document.getElementById("quiz-options");
+    optsDiv.innerHTML = "";
+    item.opts.forEach((opt, i) => {
+      const b = document.createElement("button");
+      b.className = "btn btn-option";
+      b.textContent = opt;
+      b.onclick = () => checkAnswer(i);
+      optsDiv.appendChild(b);
+    });
+  }
+
+  function checkAnswer(selected) {
+    const item = data[currentKey].questions[qIndex];
+    const buttons = document.querySelectorAll("#quiz-options button");
+    buttons.forEach(b => b.disabled = true);
+
+    const fb = document.getElementById("quiz-feedback");
+    if (selected === item.ans) {
+      score++;
+      fb.innerHTML = `<b>ตอบถูกต้อง!</b><br>${item.exp}`;
+      fb.style.borderLeftColor = "#16a34a";
+    } else {
+      fb.innerHTML = `<b>ยังไม่ถูกต้อง</b> (คำตอบคือ: ${item.opts[item.ans]})<br>${item.exp}`;
+      fb.style.borderLeftColor = "#dc2626";
+    }
+    fb.classList.remove("hidden");
+    document.getElementById("btn-next").classList.remove("hidden");
+  }
+
+  function nextQuestion() {
+    qIndex++;
+    if (qIndex < data[currentKey].questions.length) {
+      showQuestion();
+    } else {
+      const total = data[currentKey].questions.length;
+      document.getElementById("final-score").textContent = `${score} / ${total}`;
+      document.getElementById("result-msg").textContent = score === total ? "ยอดเยี่ยมมาก! ทำได้เต็มเลย" : "ทำได้ดีแล้ว ลองทบทวนและทำใหม่อีกครั้งนะ";
+      showScreen("screen-result");
+    }
+  }
+
+  init();
+</script>
+
+</body>
+</html>
